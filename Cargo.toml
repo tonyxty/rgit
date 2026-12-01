@@ -1,0 +1,9 @@
+[package]
+name = "rgit"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sha2 = "*"
+serde = { version = "*", features = ["derive"] }
+postcard = { version = "*", features = ["use-std"] }
