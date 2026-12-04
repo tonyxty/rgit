@@ -1,7 +1,7 @@
 pub mod cas;
 
 use crate::cas::object::{Blob, ObjectId, Tree, TreeChild, TreeEntry};
-use crate::cas::store::{MemoryStore, ObjectStore};
+use crate::cas::store::{ObjectStore, SqliteStore};
 use crate::cas::walk::{TreeWalkEvent, TreeWalker};
 use std::fmt::{Display, Formatter};
 use std::io;
@@ -170,7 +170,8 @@ fn print_tree<S: ObjectStore>(store: &S, root: ObjectId<Tree>) -> io::Result<()>
 }
 
 pub fn run() -> io::Result<()> {
-    let mut store = MemoryStore::new();
+    let mut store = SqliteStore::new("cas.db")?;
+    store.init()?;
     let root_id = build_test_tree(&mut store)?;
     print_tree(&store, root_id)?;
     Ok(())
