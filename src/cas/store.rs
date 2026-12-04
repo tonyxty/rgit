@@ -1,4 +1,5 @@
-use crate::cas::object::{Object, ObjectId, Oid};
+use crate::cas::object::Object;
+use crate::cas::oid::{ObjectId, Oid};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
 use std::fs::File;

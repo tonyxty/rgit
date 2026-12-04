@@ -1,7 +1,8 @@
 pub mod cas;
 pub mod cli;
 
-use crate::cas::object::{Blob, ObjectId, Tree, TreeChild, TreeEntry};
+use crate::cas::object::{Blob, Tree, TreeChild, TreeEntry};
+use crate::cas::oid::ObjectId;
 use crate::cas::store::ObjectStore;
 use crate::cas::walk::{TreeWalkEvent, TreeWalker};
 use std::fmt::{Display, Formatter};

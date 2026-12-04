@@ -1,5 +1,6 @@
 use clap::Parser;
-use rgit::cas::object::{ObjectId, Oid, Tree};
+use rgit::cas::object::Tree;
+use rgit::cas::oid::{ObjectId, Oid};
 use rgit::cas::store::{FileSystemStore, ObjectStore, SqliteStore};
 use rgit::cli::{Cli, Command};
 use rgit::{populate_test_data, print_tree};
