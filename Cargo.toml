@@ -1,10 +1,13 @@
 [package]
 name = "rgit"
+description = "Minimalistic git-like CAS"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 sha2 = "*"
+hex = "*"
+clap = { version = "*", features = ["derive"] }
 serde = { version = "*", features = ["derive"] }
 postcard = { version = "*", features = ["use-std"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "*", features = ["bundled"] }

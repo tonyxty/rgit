@@ -5,6 +5,7 @@ use std::fmt::{Display, Formatter};
 use std::io;
 use std::io::{Read, Write};
 use std::marker::PhantomData;
+use std::str::FromStr;
 
 #[derive(Eq, PartialEq, Copy, Clone, Serialize, Deserialize, Debug, Hash)]
 pub struct Oid(pub [u8; 32]);
@@ -16,9 +17,18 @@ impl AsRef<[u8]> for Oid {
 
 impl Display for Oid {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        self.0.iter().try_for_each(|x| write!(f, "{:02x}", x))
+        hex::encode(self.0).fmt(f)
     }
 }
+impl FromStr for Oid {
+    type Err = hex::FromHexError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut buf = [0u8; 32];
+        hex::decode_to_slice(s, &mut buf)?;
+        Ok(Oid(buf))
+    }
+}
+
 impl From<digest::Output<Sha256>> for Oid {
     fn from(o: digest::Output<Sha256>) -> Self {
         Oid(o.into())

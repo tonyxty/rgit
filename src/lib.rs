@@ -1,7 +1,8 @@
 pub mod cas;
+pub mod cli;
 
 use crate::cas::object::{Blob, ObjectId, Tree, TreeChild, TreeEntry};
-use crate::cas::store::{ObjectStore, SqliteStore};
+use crate::cas::store::ObjectStore;
 use crate::cas::walk::{TreeWalkEvent, TreeWalker};
 use std::fmt::{Display, Formatter};
 use std::io;
@@ -13,7 +14,7 @@ fn put_blob<S: ObjectStore>(store: &mut S, data: &[u8]) -> io::Result<TreeChild>
     Ok(TreeChild::Blob(id))
 }
 
-fn build_test_tree<S: ObjectStore>(store: &mut S) -> io::Result<ObjectId<Tree>> {
+pub fn populate_test_data<S: ObjectStore>(store: &mut S) -> io::Result<ObjectId<Tree>> {
     let nested_leaf_tree = Tree::new(vec![
         TreeEntry {
             name: "deep.txt".to_string(),
@@ -138,7 +139,7 @@ impl<'a> Display for Summary<'a> {
     }
 }
 
-fn print_tree<S: ObjectStore>(store: &S, root: ObjectId<Tree>) -> io::Result<()> {
+pub fn print_tree<S: ObjectStore>(store: &S, root: ObjectId<Tree>) -> io::Result<()> {
     let mut walker = TreeWalker::new(store, root)?;
     while let Some(event) = walker.step(store)? {
         match event {
@@ -166,13 +167,5 @@ fn print_tree<S: ObjectStore>(store: &S, root: ObjectId<Tree>) -> io::Result<()>
             TreeWalkEvent::Leave(_, _) => (),
         }
     }
-    Ok(())
-}
-
-pub fn run() -> io::Result<()> {
-    let mut store = SqliteStore::new("cas.db")?;
-    store.init()?;
-    let root_id = build_test_tree(&mut store)?;
-    print_tree(&store, root_id)?;
     Ok(())
 }

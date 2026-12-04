@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 pub trait ObjectStore {
+    fn init(&mut self) -> io::Result<()>;
     fn put<T: Object>(&mut self, object: &T) -> io::Result<ObjectId<T>>;
     fn get<T: Object + Sized>(&self, id: ObjectId<T>) -> io::Result<T>;
 }
@@ -26,6 +27,9 @@ impl MemoryStore {
 }
 
 impl ObjectStore for MemoryStore {
+    fn init(&mut self) -> io::Result<()> {
+        Ok(())
+    }
     fn put<T: Object>(&mut self, object: &T) -> io::Result<ObjectId<T>> {
         let oid = object.oid();
         if !self.map.contains_key(&oid) {
@@ -52,12 +56,12 @@ impl FileSystemStore {
     pub fn new(path: PathBuf) -> Self {
         Self { path }
     }
-    pub fn init(&self) -> io::Result<()> {
-        fs::create_dir_all(&self.path)
-    }
 }
 
 impl ObjectStore for FileSystemStore {
+    fn init(&mut self) -> io::Result<()> {
+        fs::create_dir_all(&self.path)
+    }
     fn put<T: Object>(&mut self, object: &T) -> io::Result<ObjectId<T>> {
         let oid = object.oid();
         let key = oid.to_string();
@@ -97,8 +101,10 @@ impl SqliteStore {
         let conn = Connection::open_in_memory().map_err(to_io_error)?;
         Ok(Self { conn })
     }
+}
 
-    pub fn init(&self) -> io::Result<()> {
+impl ObjectStore for SqliteStore {
+    fn init(&mut self) -> io::Result<()> {
         self.conn
             .execute_batch(
                 "
@@ -111,9 +117,6 @@ impl SqliteStore {
             )
             .map_err(to_io_error)
     }
-}
-
-impl ObjectStore for SqliteStore {
     fn put<T: Object>(&mut self, object: &T) -> io::Result<ObjectId<T>> {
         let oid = object.oid();
         let mut buf = Vec::new();
