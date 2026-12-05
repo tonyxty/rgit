@@ -26,6 +26,10 @@ pub enum Command {
     Init,
     /// Populate with test data
     Populate,
+    /// Resolve a short hash
+    Resolve {
+        hash: String,
+    },
     /// List objects in the store
     List {
         tree: String

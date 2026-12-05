@@ -19,6 +19,13 @@ fn handle_command<S: ObjectStore>(store: &mut S, command: Command) -> io::Result
             println!("{}", tree_id);
             Ok(())
         }
+        Command::Resolve { hash } => {
+            let oids = store.resolve(&hash)?;
+            for oid in oids {
+                println!("{}", oid);
+            }
+            Ok(())
+        }
         Command::List { tree } => {
             let tree_id: ObjectId<Tree> = parse_oid(&tree)?.into();
             print_tree(store, tree_id)

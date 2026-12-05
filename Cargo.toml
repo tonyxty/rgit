@@ -10,4 +10,4 @@ hex = "*"
 clap = { version = "*", features = ["derive"] }
 serde = { version = "*", features = ["derive"] }
 postcard = { version = "*", features = ["use-std"] }
-rusqlite = { version = "*", features = ["bundled"] }
+rusqlite = { version = "*", features = ["bundled", "array"] }
