@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io;
 use std::io::{Read, Write};
+use std::time::SystemTime;
 
 fn to_io_error(e: postcard::Error) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, e)
@@ -98,5 +99,44 @@ impl Object for Tree {
             hasher.update(&x.child);
         });
         hasher.finalize().into()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct CommitMetadata {
+    timestamp: i64,
+}
+
+impl CommitMetadata {
+    pub fn new() -> Self {
+        Self {
+            timestamp: SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as i64,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Commit {
+    pub tree: ObjectId<Tree>,
+    pub parents: Vec<ObjectId<Self>>,
+    pub message: String,
+    pub metadata: CommitMetadata,
+}
+
+impl Object for Commit {
+    fn oid(&self) -> Oid {
+        let mut hasher = Sha256::new();
+        hasher.update(b"commit");
+        for parent in &self.parents {
+            hasher.update(parent);
+        }
+        hasher
+            .chain_update(self.tree)
+            .chain_update(&self.message)
+            .finalize()
+            .into()
     }
 }

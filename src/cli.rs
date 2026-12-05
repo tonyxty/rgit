@@ -27,5 +27,15 @@ pub enum Command {
     /// Populate with test data
     Populate,
     /// List objects in the store
-    List { root: String },
+    List {
+        tree: String
+    },
+    /// Create new commit
+    Commit {
+        tree: String,
+        #[arg(short, long)]
+        parents: Vec<String>,
+        #[arg(short, long)]
+        message: String,
+    }
 }
