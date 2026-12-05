@@ -41,5 +41,5 @@ pub enum Command {
         parents: Vec<String>,
         #[arg(short, long)]
         message: String,
-    }
+    },
 }

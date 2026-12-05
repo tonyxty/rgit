@@ -1,4 +1,5 @@
 use crate::cas::oid::{ObjectId, Oid};
+use crate::of_kind;
 use postcard;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -7,17 +8,15 @@ use std::io;
 use std::io::{Read, Write};
 use std::time::SystemTime;
 
-fn to_io_error(e: postcard::Error) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, e)
-}
-
 pub trait WriteTo {
     fn write_to<W: Write>(&self, w: &mut W) -> io::Result<()>;
 }
 
 impl<T: Serialize> WriteTo for T {
     fn write_to<W: Write>(&self, w: &mut W) -> io::Result<()> {
-        postcard::to_io(self, w).map(|_| ()).map_err(to_io_error)
+        postcard::to_io(self, w)
+            .map(|_| ())
+            .map_err(of_kind(io::ErrorKind::InvalidData))
     }
 }
 
@@ -29,7 +28,7 @@ impl<T: DeserializeOwned> ReadFrom for T {
     fn read_from<R: Read>(r: &mut R) -> io::Result<Self> {
         let mut buf = Vec::new();
         r.read_to_end(&mut buf)?;
-        postcard::from_bytes(&buf).map_err(to_io_error)
+        postcard::from_bytes(&buf).map_err(of_kind(io::ErrorKind::InvalidData))
     }
 }
 

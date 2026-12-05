@@ -5,8 +5,16 @@ use crate::cas::object::{Blob, Tree, TreeChild, TreeEntry};
 use crate::cas::oid::ObjectId;
 use crate::cas::store::ObjectStore;
 use crate::cas::walk::{TreeWalkEvent, TreeWalker};
+use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::io;
+
+pub(crate) fn of_kind<E>(kind: io::ErrorKind) -> impl FnMut(E) -> io::Error
+where
+    E: Into<Box<dyn Error + Send + Sync>>,
+{
+    move |e| io::Error::new(kind, e)
+}
 
 fn put_blob<S: ObjectStore>(store: &mut S, data: &[u8]) -> io::Result<TreeChild> {
     let id = store.put(&Blob {

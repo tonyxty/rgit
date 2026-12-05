@@ -1,5 +1,6 @@
 use crate::cas::object::Object;
 use crate::cas::oid::{ObjectId, Oid};
+use crate::of_kind;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
 use std::fs::File;
@@ -38,7 +39,7 @@ impl ObjectStore for MemoryStore {
     }
     fn resolve(&self, s: &str) -> io::Result<Vec<Oid>> {
         let mut buf = [0u8; 32];
-        hex::decode_to_slice(s, &mut buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        hex::decode_to_slice(s, &mut buf).map_err(of_kind(io::ErrorKind::InvalidData))?;
         let oid = Oid(buf);
         if self.has(oid)? {
             Ok(vec![oid])
@@ -59,7 +60,7 @@ impl ObjectStore for MemoryStore {
         if let Some(buf) = self.map.get(&id.oid) {
             T::read_from(&mut buf.as_slice())
         } else {
-            Err(io::Error::from(io::ErrorKind::NotFound))
+            Err(io::Error::new(io::ErrorKind::NotFound, "Object not found"))
         }
     }
 }
@@ -119,21 +120,22 @@ pub struct SqliteStore {
     conn: Connection,
 }
 
-fn to_io_error(err: rusqlite::Error) -> io::Error {
-    match err {
-        rusqlite::Error::QueryReturnedNoRows => io::Error::new(io::ErrorKind::NotFound, err),
-        other => io::Error::other(other),
+fn rusqlite_to_io_error(err: rusqlite::Error) -> io::Error {
+    if matches!(err, rusqlite::Error::QueryReturnedNoRows) {
+        io::Error::new(io::ErrorKind::NotFound, err)
+    } else {
+        io::Error::other(err)
     }
 }
 
 impl SqliteStore {
     pub fn new<P: AsRef<Path>>(path: P) -> io::Result<Self> {
-        let conn = Connection::open(path).map_err(to_io_error)?;
+        let conn = Connection::open(path).map_err(rusqlite_to_io_error)?;
         conn.set_prepared_statement_cache_capacity(8);
         Ok(Self { conn })
     }
     pub fn new_in_memory() -> io::Result<Self> {
-        let conn = Connection::open_in_memory().map_err(to_io_error)?;
+        let conn = Connection::open_in_memory().map_err(rusqlite_to_io_error)?;
         conn.set_prepared_statement_cache_capacity(8);
         Ok(Self { conn })
     }
@@ -162,34 +164,38 @@ impl ObjectStore for SqliteStore {
             );
             ",
             )
-            .map_err(to_io_error)
+            .map_err(rusqlite_to_io_error)
     }
     fn has(&self, oid: Oid) -> io::Result<bool> {
-        Ok(self.conn
+        Ok(self
+            .conn
             .prepare_cached("SELECT 1 from objects WHERE oid = ?")
-            .map_err(to_io_error)?
+            .map_err(rusqlite_to_io_error)?
             .query_row(params![oid.0], |_| Ok(()))
             .optional()
-            .map_err(to_io_error)?
+            .map_err(rusqlite_to_io_error)?
             .is_some())
     }
     fn resolve(&self, s: &str) -> io::Result<Vec<Oid>> {
-        let l = hex::decode(s).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let l = hex::decode(s).map_err(of_kind(io::ErrorKind::InvalidData))?;
         let r = increment_bytes(&l);
         match r {
-            Some(r) => self.conn
+            Some(r) => self
+                .conn
                 .prepare_cached("SELECT oid FROM objects WHERE oid >= ?1 AND oid < ?2")
-                .map_err(to_io_error)?
+                .map_err(rusqlite_to_io_error)?
                 .query_map(params![l, r], |r| r.get::<_, [u8; 32]>(0).map(Oid))
-                .map_err(to_io_error)?
+                .map_err(rusqlite_to_io_error)?
                 .collect::<Result<Vec<_>, _>>(),
-            None => self.conn
+            None => self
+                .conn
                 .prepare_cached("SELECT oid FROM objects WHERE oid >= ?1")
-                .map_err(to_io_error)?
+                .map_err(rusqlite_to_io_error)?
                 .query_map(params![l], |r| r.get::<_, [u8; 32]>(0).map(Oid))
-                .map_err(to_io_error)?
+                .map_err(rusqlite_to_io_error)?
                 .collect::<Result<Vec<_>, _>>(),
-        }.map_err(to_io_error)
+        }
+        .map_err(rusqlite_to_io_error)
     }
     fn put<T: Object>(&mut self, object: &T) -> io::Result<ObjectId<T>> {
         let oid = object.oid();
@@ -198,19 +204,20 @@ impl ObjectStore for SqliteStore {
 
         self.conn
             .prepare_cached("INSERT OR IGNORE INTO objects (oid, data) VALUES (?1, ?2)")
-            .map_err(to_io_error)?
+            .map_err(rusqlite_to_io_error)?
             .execute(params![oid.0, buf])
-            .map_err(to_io_error)?;
+            .map_err(rusqlite_to_io_error)?;
 
         Ok(oid.into())
     }
     fn get<T: Object + Sized>(&self, id: ObjectId<T>) -> io::Result<T> {
-        let buf: Option<Vec<u8>> = self.conn
+        let buf: Option<Vec<u8>> = self
+            .conn
             .prepare_cached("SELECT data FROM objects WHERE oid = ?1")
-            .map_err(to_io_error)?
+            .map_err(rusqlite_to_io_error)?
             .query_row(params![id.oid.0], |r| r.get(0))
             .optional()
-            .map_err(to_io_error)?;
+            .map_err(rusqlite_to_io_error)?;
 
         if let Some(buf) = buf {
             T::read_from(&mut buf.as_slice())
